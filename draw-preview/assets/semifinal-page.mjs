@@ -1,6 +1,6 @@
-import {prepareSemifinal,validatePrepared,validateDraw,drawPerformanceOrder} from './semifinal-core.mjs?v=20261202-r2';
-import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r2';
-import {IMPORT_HEADERS,parseDelimited,recordsFromRows,recordsFromSheets,readFile,toCsv,download,publicRows,scoringPackage,downloadXlsx} from './semifinal-io.mjs?v=20261202-r2';
+import {prepareSemifinal,validatePrepared,validateDraw,drawPerformanceOrder} from './semifinal-core.mjs?v=20261202-r3';
+import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r3';
+import {IMPORT_HEADERS,parseDelimited,recordsFromRows,recordsFromSheets,readFile,toCsv,download,publicRows,scoringPackage,downloadXlsx} from './semifinal-io.mjs?v=20261202-r3';
 
 const STORAGE_KEY='lingshi-one-semifinal-seeded-v1';
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -77,7 +77,7 @@ export async function mountSemifinal(host){
     let title='',body='',actions='',wide=false;
     if(dialog==='review'||dialog==='confirm'){
       title='核对初赛成绩';wide=true;body=reviewBody();
-      actions=`<button type="button" data-action="close-dialog">${dialog==='confirm'?'取消':'关闭'}</button>${!state.draw?`<button type="button" class="primary" data-action="confirm-draw" ${state.locked||busy?'disabled':''}>${state.prepared?'抽签':'确认并抽签'}</button>`:''}`;
+      actions=`<button type="button" data-action="close-dialog">${dialog==='confirm'?'取消':'关闭'}</button>${!state.draw?`<button type="button" class="primary" data-action="confirm-draw" ${state.locked||busy?'disabled':''}>${state.prepared?'分组抽签':'确认并分组'}</button>`:''}`;
     }
     if(dialog==='paste'){
       title='粘贴初赛成绩';wide=true;body=`<p class="sf-help">从飞书成绩汇总复制表头及完整成绩，也可使用导入模板的列顺序。</p><label class="sf-field" for="sf-paste">成绩内容</label><textarea id="sf-paste" rows="9" placeholder="选手编号&#9;姓名&#9;初赛组别&#9;初赛成绩&#9;成绩状态&#9;学科">${esc(draft)}</textarea>`;
@@ -109,7 +109,7 @@ export async function mountSemifinal(host){
   }
   function render(){
     if(disposed)return;
-    const d=state.draw,actionLabel=state.locked?'已锁定':state.orderDrawn?'锁定结果':d?'抽出场顺序':'抽签';
+    const d=state.draw,actionLabel=state.locked?'已锁定':state.orderDrawn?'锁定结果':d?'抽出场顺序':'分组抽签';
     const count=state.prepared?`${state.prepared.counts.qualifiers}人晋级`:`${state.records.length}人`;
     host.innerHTML=`<header class="sf-site-head"><img src="./lingshi-logo.png" alt="领世研习所" width="172" height="40"></header><main class="sf-app" aria-busy="${busy}">
       <div class="sf-heading"><h1>教师技能大赛抽签</h1><span class="sf-round-count">${count}</span></div>
@@ -122,7 +122,7 @@ export async function mountSemifinal(host){
   function closeDialog(){dialog=null;pendingImport=null;problem='';render();if(returnFocus)host.querySelector(`[data-action="${returnFocus}"]`)?.focus();returnFocus=null;}
   async function drawInWorker(prepared){
     return new Promise((resolve,reject)=>{
-      worker=new Worker(new URL('./semifinal-worker.mjs?v=20261202-r2',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./semifinal-worker.mjs?v=20261202-r3',import.meta.url),{type:'module'});
       const timer=setTimeout(()=>{worker?.terminate();worker=null;reject(Error('本次分组计算超时，未生成结果。请检查成绩后重试。'));},45000);
       worker.onmessage=e=>{clearTimeout(timer);worker.terminate();worker=null;e.data.ok?resolve(e.data.result):reject(Error(e.data.error));};
       worker.onerror=()=>{clearTimeout(timer);worker.terminate();worker=null;reject(Error('分组计算未能完成，请刷新后重试。'));};
