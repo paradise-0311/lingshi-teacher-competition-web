@@ -1,4 +1,4 @@
-import { mountLegacy } from './legacy-draw-20261202-semifinal.js?v=20261202-r3';
+import { mountLegacy } from './legacy-draw-20261202-semifinal.js?v=20261202-r4';
 
 // This entry owns navigation only. The legacy React app and the independent
 // semifinal view are mounted in the same host, never at the same time.
@@ -84,7 +84,7 @@ function requestRoute(force = false) {
       host.setAttribute('aria-busy', 'true');
       let cleanup;
       if (route === 'one-semifinal') {
-        const { mountSemifinal } = await import('./semifinal-page.mjs?v=20261202-r3');
+        const { mountSemifinal } = await import('./semifinal-page.mjs?v=20261202-r4');
         if (stopped || requestedGeneration !== generation) return;
         cleanup = await mountSemifinal(host);
       } else {

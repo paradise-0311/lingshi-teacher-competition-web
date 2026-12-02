@@ -1,5 +1,5 @@
-import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r3';
-import {validateDraw} from './semifinal-core.mjs?v=20261202-r3';
+import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r4';
+import {validateDraw} from './semifinal-core.mjs?v=20261202-r4';
 
 export const IMPORT_HEADERS=['选手编号','姓名','初赛组别','初赛成绩','成绩状态','学科'];
 const aliases={
@@ -130,7 +130,7 @@ export function recordsFromSheets(sheets){
 export async function readFile(file){
   if(file.size>10*1024*1024)throw Error('文件超过10 MB，请仅导出初赛成绩。');
   if(/\.xlsx$/i.test(file.name)){
-    const {readWorkbook}=await import('./legacy-draw-20261202-semifinal.js?v=20261202-r3');
+    const {readWorkbook}=await import('./legacy-draw-20261202-semifinal.js?v=20261202-r4');
     return readWorkbook(file);
   }
   if(/\.(csv|tsv|txt)$/i.test(file.name)){
@@ -166,7 +166,7 @@ function exportReady(draw){
   if(draw.locked!==true)throw Error('请先确认并锁定复赛结果，再导出正式评分名单。');
 }
 export async function downloadXlsx(draw){
-  const {default:ExcelJS}=await import('./exceljs-20261202-semifinal.js?v=20261202-r3');
+  const {default:ExcelJS}=await import('./exceljs-20261202-semifinal.js?v=20261202-r4');
   const book=new ExcelJS.Workbook();book.creator='领世研习所';
   const sheet=book.addWorksheet('复赛分组与顺序');const rows=publicRows(draw);rows.forEach(r=>sheet.addRow(r));
   sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];

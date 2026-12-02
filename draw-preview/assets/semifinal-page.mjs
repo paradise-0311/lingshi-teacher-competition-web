@@ -1,6 +1,6 @@
-import {prepareSemifinal,validatePrepared,validateDraw,drawPerformanceOrder} from './semifinal-core.mjs?v=20261202-r3';
-import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r3';
-import {IMPORT_HEADERS,parseDelimited,recordsFromRows,recordsFromSheets,readFile,toCsv,download,publicRows,scoringPackage,downloadXlsx} from './semifinal-io.mjs?v=20261202-r3';
+import {prepareSemifinal,validatePrepared,validateDraw,drawPerformanceOrder} from './semifinal-core.mjs?v=20261202-r4';
+import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r4';
+import {IMPORT_HEADERS,parseDelimited,recordsFromRows,recordsFromSheets,readFile,toCsv,download,publicRows,scoringPackage,downloadXlsx} from './semifinal-io.mjs?v=20261202-r4';
 
 const STORAGE_KEY='lingshi-one-semifinal-seeded-v1';
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -122,7 +122,7 @@ export async function mountSemifinal(host){
   function closeDialog(){dialog=null;pendingImport=null;problem='';render();if(returnFocus)host.querySelector(`[data-action="${returnFocus}"]`)?.focus();returnFocus=null;}
   async function drawInWorker(prepared){
     return new Promise((resolve,reject)=>{
-      worker=new Worker(new URL('./semifinal-worker.mjs?v=20261202-r3',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./semifinal-worker.mjs?v=20261202-r4',import.meta.url),{type:'module'});
       const timer=setTimeout(()=>{worker?.terminate();worker=null;reject(Error('本次分组计算超时，未生成结果。请检查成绩后重试。'));},45000);
       worker.onmessage=e=>{clearTimeout(timer);worker.terminate();worker=null;e.data.ok?resolve(e.data.result):reject(Error(e.data.error));};
       worker.onerror=()=>{clearTimeout(timer);worker.terminate();worker=null;reject(Error('分组计算未能完成，请刷新后重试。'));};
