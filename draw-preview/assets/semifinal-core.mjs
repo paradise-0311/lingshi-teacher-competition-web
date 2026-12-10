@@ -1,5 +1,6 @@
 /** One-to-one semifinal preparation and constrained random draw. No dependencies. */
 const GROUPS = Object.freeze(['A', 'B', 'C', 'D', 'E']);
+export const PERFORMANCE_ORDER_RULE = 'tier-descending-v1';
 const MAX_DECIMAL_PLACES = 324;
 
 export class SemifinalError extends Error {
@@ -30,6 +31,10 @@ function shuffled(values, randomInt) {
   const result = [...values];
   for (let i = result.length - 1; i > 0; i--) { const j = randomInt(i + 1); [result[i], result[j]] = [result[j], result[i]]; }
   return result;
+}
+function tierDescending(members, randomInt) {
+  const tiers = [...new Set(members.map(member => member.tier))].sort((a,b)=>b-a);
+  return tiers.flatMap(tier=>shuffled(members.filter(member=>member.tier===tier),randomInt));
 }
 function gcd(a, b) { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; }
 function exact(numerator, denominator) {
@@ -130,8 +135,8 @@ export function prepareSemifinal(records, options = {}) {
   for (let start = 0; start < qualified.length;) {
     let end = start + 1;
     while (end < qualified.length && BigInt(qualified[start].seedPointsExact.numerator)*BigInt(qualified[end].seedPointsExact.denominator) === BigInt(qualified[end].seedPointsExact.numerator)*BigInt(qualified[start].seedPointsExact.denominator) && qualified[start].initialRank === qualified[end].initialRank) end++;
-    const tied = shuffled(qualified.slice(start,end),randomInt);
-    if (tied.length > 1) tieBreaks.push({seedRanks:[start+1,end],initialRank:tied[0].initialRank,participantIds:tied.map(s=>s.id),method:'crypto-random-order'});
+    const tied = shuffled(qualified.slice(start,end),randomInt).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN-u-co-pinyin'));
+    if (tied.length > 1) tieBreaks.push({seedRanks:[start+1,end],initialRank:tied[0].initialRank,participantIds:tied.map(s=>s.id),method:'name-pinyin-order'});
     for (const seed of tied) seeds.push({...seed,seedRank:seeds.length+1,tier:Math.floor(seeds.length/5)+1});
     start = end;
   }
@@ -275,6 +280,7 @@ export function validateDraw(prepared,result,options={}) {
   try {
     const seeds=validateSeeds(prepared),byId=new Map(seeds.map(s=>[s.id,s])),seen=new Set();
     if(result?.version!==1||result.ruleId!==prepared.ruleId||typeof result.orderDrawn!=='boolean'||!Array.isArray(result.groups)||result.groups.length!==5)fail('DRAW_INCONSISTENT','复赛备份必须包含A—E五个小组和出场抽签状态。');
+    if(result.performanceOrderRule!==undefined&&result.performanceOrderRule!==PERFORMANCE_ORDER_RULE)fail('INVALID_ORDER_RULE','复赛出场规则版本无效。');
     if((options.allowUnordered===false||result.locked===true)&&!result.orderDrawn)fail('ORDER_NOT_DRAWN','分组尚未独立抽取出场顺序，不能锁定或导出评分名册。');
     const labels=new Set(),sizes=[],sums=[],means=[];let duplicateAssignments=0,collisionPairs=0;
     for(const group of result.groups){
@@ -284,6 +290,7 @@ export function validateDraw(prepared,result,options={}) {
         const reference=byId.get(member.id);
         if(!reference||seen.has(member.id)||!same({...reference,drawOrder:result.orderDrawn?index+1:null},member))fail('DRAW_INCONSISTENT','复赛选手重复、遗漏或与种子名单不一致。',{id:member.id});
         if(tiers.has(member.tier))fail('DRAW_INCONSISTENT','同一复赛组从一个档位中分配了多名选手。');
+        if(result.orderDrawn&&result.performanceOrderRule===PERFORMANCE_ORDER_RULE&&index>0&&group.members[index-1].tier<member.tier)fail('INVALID_TIER_ORDER','复赛出场顺序须按档位倒序，大档位先出场。');
         tiers.add(member.tier);seen.add(member.id);origins.set(member.initialGroup,(origins.get(member.initialGroup)||0)+1);sum+=member.seedRank;
       });
       for(const count of origins.values()){duplicateAssignments+=Math.max(0,count-1);collisionPairs+=count*(count-1)/2;}
@@ -322,7 +329,7 @@ export function drawSemifinal(prepared,options={}) {
   const orderDrawn=options.shuffleOrder!==false;
   const groups=GROUPS.map((label,index)=>{
     const members=best.graph.edges.filter(e=>e.group===index).map(e=>e.seed).sort((a,b)=>a.seedRank-b.seedRank);
-    return {label,index:index+1,members:(orderDrawn?shuffled(members,randomInt):members).map((s,order)=>({...s,drawOrder:orderDrawn?order+1:null})),seedRankSum:best.sums[index],meanSeedRank:best.sums[index]/best.counts[index]};
+    return {label,index:index+1,members:(orderDrawn?tierDescending(members,randomInt):members).map((s,order)=>({...s,drawOrder:orderDrawn?order+1:null})),seedRankSum:best.sums[index],meanSeedRank:best.sums[index]/best.counts[index]};
   });
   const originCounts=new Map();for(const seed of seeds)originCounts.set(seed.initialGroup,(originCounts.get(seed.initialGroup)||0)+1);
   let duplicateAssignments=0,collisionPairs=0,theoreticalMinimumDuplicates=0,theoreticalMinimumPairs=0;
@@ -337,29 +344,29 @@ export function drawSemifinal(prepared,options={}) {
   const audit={normalThirty:normal,participantCount:seeds.length,groupSizes:best.counts,seedRankSums:best.sums,seedRankSumSpread:Math.max(...best.sums)-Math.min(...best.sums),meanSeedRankSpread:Math.max(...groups.map(g=>g.meanSeedRank))-Math.min(...groups.map(g=>g.meanSeedRank)),duplicateAssignments,collisionPairs,theoreticalMinimumDuplicates,theoreticalMinimumPairs,strictOriginAvoidance:duplicateAssignments===0,originAvoidanceOptimal:duplicateAssignments===theoreticalMinimumDuplicates&&collisionPairs===theoreticalMinimumPairs,unavoidable,attemptsUsed,randomMethod:'crypto-rejection-sampling; randomized-bipartite-edge-coloring; feasible-two-color-component-swaps',uniformSamplingGuaranteed:false,expandedBalanceOptimality:'heuristic-search-with-exact-origin-avoidance-minimum',seedPointsAffectSemifinalScore:false};
   if(!audit.originAvoidanceOptimal||Math.max(...best.counts)-Math.min(...best.counts)>1)fail('INTERNAL_VALIDATION_FAILURE','分组结果未通过约束检查，未生成结果。');
   for(const tier of prepared.tiers){const targetGroups=groups.filter(g=>g.members.some(s=>s.tier===tier.tier));if(targetGroups.length!==tier.seeds.length)fail('INTERNAL_VALIDATION_FAILURE','分档落位检查失败，未生成结果。');}
-  const result={version:1,ruleId:prepared.ruleId,orderDrawn,groups,audit,prepared};
+  const result={version:1,ruleId:prepared.ruleId,performanceOrderRule:PERFORMANCE_ORDER_RULE,orderDrawn,groups,audit,prepared};
   validateDraw(prepared,result);
   return result;
 }
 export function buildSemifinal(records,options={}) { return drawSemifinal(prepareSemifinal(records,options),options); }
 
-/** Separate second step: confirm the partition, then draw each group's order. */
+/** Separate second step: confirm the partition, then apply descending tiers. */
 export function drawPerformanceOrder(result,options={}) {
   validateDraw(result?.prepared,result);
   if(result.locked===true)fail('RESULT_LOCKED','复赛结果已锁定，不能重新抽取出场顺序。');
   if(result.orderDrawn)fail('ORDER_ALREADY_DRAWN','本轮已抽取出场顺序，请保留已确认结果。');
   const randomInt=randomSource(options);
-  const ordered={...result,orderDrawn:true,groups:result.groups.map(group=>({...group,members:shuffled(group.members,randomInt).map((member,index)=>({...member,drawOrder:index+1}))}))};
+  const ordered={...result,performanceOrderRule:PERFORMANCE_ORDER_RULE,orderDrawn:true,groups:result.groups.map(group=>({...group,members:tierDescending(group.members,randomInt).map((member,index)=>({...member,drawOrder:index+1}))}))};
   validateDraw(ordered.prepared,ordered,{allowUnordered:false});
   return ordered;
 }
 
-/** Judge-facing rows deliberately omit preliminary results and every seeding field. */
+/** Rosters include the tier needed for performance order, without preliminary scores. */
 export function judgeFacingRows(result,groupLabel) {
   validateDraw(result.prepared,result,{allowUnordered:false});
   const selected=result.groups.filter(g=>!groupLabel||g.label===groupLabel);
   if(groupLabel&&!selected.length)fail('INVALID_SEMIFINAL_GROUP','复赛组别必须为A、B、C、D或E。');
-  return selected.flatMap(group=>group.members.map(member=>({group:group.label,order:member.drawOrder,id:member.id,name:member.name,...Object.fromEntries(['number','subject','school'].filter(k=>member[k]!==undefined).map(k=>[k,member[k]]))})));
+  return selected.flatMap(group=>group.members.map(member=>({group:group.label,order:member.drawOrder,tier:member.tier,id:member.id,name:member.name,...Object.fromEntries(['number','subject','school'].filter(k=>member[k]!==undefined).map(k=>[k,member[k]]))})));
 }
 
 export const SEMIFINAL_GROUP_LABELS=GROUPS;

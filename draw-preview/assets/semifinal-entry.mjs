@@ -84,7 +84,7 @@ function requestRoute(force = false) {
       host.setAttribute('aria-busy', 'true');
       let cleanup;
       if (route === 'one-semifinal') {
-        const { mountSemifinal } = await import('./semifinal-page.mjs?v=20261202-r4');
+        const { mountSemifinal } = await import('./semifinal-page.mjs?v=20261210-tier-desc-r1');
         if (stopped || requestedGeneration !== generation) return;
         cleanup = await mountSemifinal(host);
       } else {

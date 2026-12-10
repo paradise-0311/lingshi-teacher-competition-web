@@ -1,6 +1,6 @@
-import {prepareSemifinal,validatePrepared,validateDraw,drawPerformanceOrder} from './semifinal-core.mjs?v=20261202-r4';
+import {prepareSemifinal,validatePrepared,validateDraw,drawPerformanceOrder} from './semifinal-core.mjs?v=20261210-tier-desc-r1';
 import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r4';
-import {IMPORT_HEADERS,parseDelimited,recordsFromRows,recordsFromSheets,readFile,toCsv,download,publicRows,scoringPackage,downloadXlsx} from './semifinal-io.mjs?v=20261202-r4';
+import {IMPORT_HEADERS,parseDelimited,recordsFromRows,recordsFromSheets,readFile,toCsv,download,publicRows,scoringPackage,downloadXlsx} from './semifinal-io.mjs?v=20261210-tier-desc-r1';
 
 const STORAGE_KEY='lingshi-one-semifinal-seeded-v1';
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -60,7 +60,8 @@ export async function mountSemifinal(host){
   }
   function resultView(){
     const d=state.draw;
-    if(d)return `<section class="sf-results" aria-label="复赛分组与出场顺序"><div class="sf-results-head"><p>${state.locked?'已锁定':state.orderDrawn?'出场顺序已抽取，请核对后锁定。':'分组已生成，请确认后抽取各组出场顺序。'}</p><button type="button" class="sf-text-button" data-action="draw-check">分组核对</button></div><div class="sf-groups">${d.groups.map(g=>`<article class="sf-group"><div class="sf-group-head"><h2>${esc(g.label)}组 <span>${g.members.length}人</span></h2><button type="button" class="sf-icon-button" data-action="group-csv" data-group="${g.label}" aria-label="导出${g.label}组评委用名单" title="导出${g.label}组名单" ${!state.locked?'disabled':''}>${icon('download')}</button></div>${table(['出场顺序','编号','姓名','学科'],g.members.map(s=>[state.orderDrawn?s.drawOrder:'待抽',s.number||s.id,s.name,s.subject||'']),`${g.label}组复赛名单`,'sf-members')}</article>`).join('')}</div></section>`;
+    if(d)return `<section class="sf-results" aria-label="复赛分组与出场顺序"><div class="sf-results-head"><p>${state.locked?'已锁定':state.orderDrawn?'出场顺序已生成，请核对后锁定。':'分组已生成，确认后按档位倒序生成出场顺序。'}</p><button type="button" class="sf-text-button" data-action="draw-check">分组核对</button></div><div class="sf-groups">${d.groups.map(g=>`<article class="sf-group"><div class="sf-group-head"><h2>${esc(g.label)}组 <span>${g.members.length}人</span></h2><button type="button" class="sf-icon-button" data-action="group-csv" data-group="${g.label}" aria-label="导出${g.label}组评委用名单" title="导出${g.label}组名单" ${!state.locked?'disabled':''}>${icon('download')}</button></div>${table(['出场顺序','档位','编号','姓名','学科'],(state.orderDrawn?g.members:[...g.members].sort((a,b)=>b.tier-a.tier)).map(s=>[state.orderDrawn?s.drawOrder:'待确认',`第${s.tier}档`,s.number||s.id,s.name,s.subject||'']),`${g.label}组复赛名单`,'sf-members')}</article>`).join('')}</div></section>`;
+    if(state.prepared)return `<section class="sf-results" aria-label="复赛选手与档位"><div class="sf-results-head"><p>${state.prepared.counts.qualifiers}名复赛选手，按档位倒序出场：大档位先出场，第1档最后。</p><button type="button" class="sf-text-button" data-action="review">核对成绩</button></div>${table(['档位','编号','姓名','学科'],[...state.prepared.seeds].sort((a,b)=>b.tier-a.tier||a.seedRank-b.seedRank).map(s=>[`第${s.tier}档`,s.number||s.id,s.name,s.subject||'']),'复赛选手档位名单','sf-qualified')}</section>`;
     if(!state.records.length)return '<section class="sf-results" aria-label="初赛成绩"><p class="sf-empty">暂无成绩</p></section>';
     const valid=state.records.filter(r=>r.valid!==false).length,groups=new Set(state.records.filter(r=>r.valid!==false).map(r=>r.initialGroup)).size;
     return `<section class="sf-results" aria-label="已导入选手"><div class="sf-results-head"><p>${valid}份有效成绩 · ${groups}个初赛组${valid<state.records.length?` · ${state.records.length-valid}份无效成绩`:''}</p><button type="button" class="sf-text-button" data-action="review">核对成绩</button></div>${table(['编号','姓名','学科','初赛组别','状态'],state.records.slice(0,300).map(r=>[r.number||r.id,r.name,r.subject||'',`第${r.initialGroup}组`,r.valid===false?'无效':'有效']),'已导入初赛选手名单','sf-roster')}${state.records.length>300?'<p class="sf-help">显示前300条；抽签计算包含全部记录，可在备份中查看完整成绩。</p>':''}</section>`;
@@ -95,7 +96,7 @@ export async function mountSemifinal(host){
     }
     if(dialog==='draw-check'){
       title='分组核对';const a=state.draw.audit;
-      body=`<p>${a.strictOriginAvoidance?'同一初赛组的晋级选手已分散到不同复赛组。':`同组回避无法全部实现，已按最少重复人数分散：${a.duplicateAssignments}人。`}</p><p>${a.normalThirty?`五组种子序号和极差为${a.seedRankSumSpread}，符合不超过10的要求。`:`各组人数相差不超过1人，平均种子序号差为${num(a.meanSeedRankSpread)}。`}</p><p class="sf-help">分组与各组出场顺序分别抽取，种子积分不计入复赛评分。</p>`;
+      body=`<p>${a.strictOriginAvoidance?'同一初赛组的晋级选手已分散到不同复赛组。':`同组回避无法全部实现，已按最少重复人数分散：${a.duplicateAssignments}人。`}</p><p>${a.normalThirty?`五组种子序号和极差为${a.seedRankSumSpread}，符合不超过10的要求。`:`各组人数相差不超过1人，平均种子序号差为${num(a.meanSeedRankSpread)}。`}</p><p class="sf-help">分组随机确定，出场按档位倒序生成，种子积分不计入复赛评分。</p>`;
     }
     if(dialog==='history'){
       title='抽签历史';wide=true;body=`<p class="sf-help">保留最近10次更换前的结果。完整历史与名单可随复赛备份下载。</p>${table(['时间','修改原因','人数','出场顺序'],(state.history||[]).map(h=>[new Date(h.at).toLocaleString('zh-CN'),h.reason,h.draw?.groups?.reduce((n,g)=>n+g.members.length,0)||'',h.orderDrawn?'已抽取':'未抽取']),'复赛抽签历史')}`;
@@ -103,13 +104,13 @@ export async function mountSemifinal(host){
     }
     if(dialog==='rules'){
       title='一对一复赛规则';wide=true;
-      body='<div class="sf-rule-copy"><p>初赛10组，每组前3名晋级；晋级边界出现同分时，同分选手全部晋级。</p><p>种子积分＝初赛成绩－所在初赛小组全体有效参赛选手的平均成绩。积分降序排列；同分先比较初赛组内名次，仍同分则随机确定顺序。种子积分仅用于分组，不计入复赛成绩。</p><p>每5名种子为一档，常规30人共六档。固定A、B、C、D、E五组，每个完整档位向各组各分配1人；同一初赛组的选手尽量回避。30人时，各组种子序号和的极差不超过10。</p><p>同分扩额时继续每5人一档，各组人数差不超过1，并尽可能缩小平均种子序号差距。在满足约束的方案中随机确定分组，再由五组分别独立抽取出场顺序。</p><p>复赛取本组3位评委本轮含AI加分总分的平均。初赛成绩和种子积分不带入复赛评分。评委用名单与评分同步包不包含初赛成绩或种子信息。</p></div>';
+      body='<div class="sf-rule-copy"><p>初赛10组，每组前3名晋级；晋级边界出现同分时，同分选手全部晋级。</p><p>种子积分＝初赛成绩－所在初赛小组全体有效参赛选手的平均成绩。积分降序排列；同分先比较初赛组内名次，仍同分按姓名拼音顺序定序。种子积分仅用于分组，不计入复赛成绩。</p><p>每5名种子为一档，常规30人共六档。固定A、B、C、D、E五组，每个完整档位向各组各分配1人；同一初赛组的选手尽量回避。30人时，各组种子序号和的极差不超过10。</p><p>同分扩额时继续每5人一档，各组人数差不超过1，并尽可能缩小平均种子序号差距。在满足约束的方案中随机确定分组，各组出场按档位倒序：大档位先出场，第1档最后。31人产生第7档，所在组由第7档先出场。</p><p>复赛取本组3位评委本轮含AI加分总分的平均。初赛成绩和种子积分不带入复赛评分。评委用名单与评分同步包显示档位，不包含初赛成绩或种子积分。</p></div>';
     }
     return `<dialog class="sf-dialog ${wide?'sf-dialog-wide':''}" aria-labelledby="sf-dialog-title"><div class="sf-dialog-head"><h2 id="sf-dialog-title">${title}</h2><button type="button" class="sf-icon-button" data-action="close-dialog" aria-label="关闭对话框">${icon('close')}</button></div>${problem?`<div class="sf-alert sf-error" role="alert">${esc(problem)}</div>`:''}${body}<div class="sf-dialog-actions">${actions||'<button type="button" data-action="close-dialog">关闭</button>'}</div></dialog>`;
   }
   function render(){
     if(disposed)return;
-    const d=state.draw,actionLabel=state.locked?'已锁定':state.orderDrawn?'锁定结果':d?'抽出场顺序':'分组抽签';
+    const d=state.draw,actionLabel=state.locked?'已锁定':state.orderDrawn?'锁定结果':d?'生成出场顺序':'分组抽签';
     const count=state.prepared?`${state.prepared.counts.qualifiers}人晋级`:`${state.records.length}人`;
     host.innerHTML=`<header class="sf-site-head"><img src="./lingshi-logo.png" alt="领世研习所" width="172" height="40"></header><main class="sf-app" aria-busy="${busy}">
       <div class="sf-heading"><h1>教师技能大赛抽签</h1><span class="sf-round-count">${count}</span></div>
@@ -122,7 +123,7 @@ export async function mountSemifinal(host){
   function closeDialog(){dialog=null;pendingImport=null;problem='';render();if(returnFocus)host.querySelector(`[data-action="${returnFocus}"]`)?.focus();returnFocus=null;}
   async function drawInWorker(prepared){
     return new Promise((resolve,reject)=>{
-      worker=new Worker(new URL('./semifinal-worker.mjs?v=20261202-r4',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./semifinal-worker.mjs?v=20261210-tier-desc-r1',import.meta.url),{type:'module'});
       const timer=setTimeout(()=>{worker?.terminate();worker=null;reject(Error('本次分组计算超时，未生成结果。请检查成绩后重试。'));},45000);
       worker.onmessage=e=>{clearTimeout(timer);worker.terminate();worker=null;e.data.ok?resolve(e.data.result):reject(Error(e.data.error));};
       worker.onerror=()=>{clearTimeout(timer);worker.terminate();worker=null;reject(Error('分组计算未能完成，请刷新后重试。'));};
@@ -140,7 +141,7 @@ export async function mountSemifinal(host){
     const result=await drawInWorker(prepared);
     if(disposed||state.prepared!==prepared||state.revision!==revision)throw Error('成绩记录已改变，本次分组未保存。');
     archive(reason.trim());state.draw=result;state.orderDrawn=false;state.revision++;save();reasonDraft='';
-    message='已生成分组，请核对后抽取各组出场顺序。';
+    message='已生成分组，请核对后按档位倒序生成出场顺序。';
   }
   async function action(event){
     const button=event.target.closest('[data-action]');if(!button||button.disabled||busy)return;
@@ -168,7 +169,7 @@ export async function mountSemifinal(host){
       if(type==='advance'){
         mutable();
         if(!state.draw){if(!state.prepared)dialog='confirm';else await generate();}
-        else if(!state.orderDrawn){state.draw=drawPerformanceOrder(state.draw);state.orderDrawn=true;state.revision++;save();message='各组出场顺序已分别抽取，请核对后锁定。';}
+        else if(!state.orderDrawn){state.draw=drawPerformanceOrder(state.draw);state.orderDrawn=true;state.revision++;save();message='已按档位倒序生成出场顺序，请核对后锁定。';}
         else {validateDraw(state.prepared,state.draw,{allowUnordered:false});state.draw.locked=true;state.locked=true;save();message='结果已锁定，可从更多菜单导出名单或下载评分同步包。';}
       }
       if(type==='confirm-draw'){mutable();if(!state.prepared&&!state.completeConfirmed)throw Error('请先勾选确认已包含全部10组有效成绩，包含未晋级选手。');await generate();}

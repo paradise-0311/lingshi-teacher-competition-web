@@ -1,5 +1,5 @@
 import {JUDGE_PANELS,RULE_VERSION} from './judge-panels.mjs?v=20261202-r4';
-import {validateDraw} from './semifinal-core.mjs?v=20261202-r4';
+import {validateDraw} from './semifinal-core.mjs?v=20261210-tier-desc-r1';
 
 export const IMPORT_HEADERS=['选手编号','姓名','初赛组别','初赛成绩','成绩状态','学科'];
 const aliases={
@@ -154,12 +154,12 @@ export function download(name,content,type='application/json;charset=utf-8'){
 export function publicRows(draw,onlyGroup){
   exportReady(draw);
   if(onlyGroup&&!Object.hasOwn(JUDGE_PANELS,onlyGroup))throw Error('复赛组别必须为A、B、C、D或E。');
-  const head=['轮次','复赛组别','出场顺序','选手编号','姓名','学科','评委1编号','评委1姓名','评委2编号','评委2姓名','评委3编号','评委3姓名'];
-  return [head,...draw.groups.filter(g=>!onlyGroup||g.label===onlyGroup).flatMap(g=>g.members.map((p,index)=>['一对一复赛',`${g.label}组`,index+1,p.number||p.id,p.name,p.subject||'',...JUDGE_PANELS[g.label].flatMap(j=>[j.id,j.name])]))];
+  const head=['轮次','复赛组别','出场顺序','档位','选手编号','姓名','学科','评委1编号','评委1姓名','评委2编号','评委2姓名','评委3编号','评委3姓名'];
+  return [head,...draw.groups.filter(g=>!onlyGroup||g.label===onlyGroup).flatMap(g=>g.members.map((p,index)=>['一对一复赛',`${g.label}组`,index+1,p.tier,p.number||p.id,p.name,p.subject||'',...JUDGE_PANELS[g.label].flatMap(j=>[j.id,j.name])]))];
 }
 export function scoringPackage(draw){
   exportReady(draw);
-  return {schema:'teacher-semifinal-scoring-roster-v1',ruleVersion:RULE_VERSION,stage:'复赛',business:'一对一',generatedAt:new Date().toISOString(),groups:draw.groups.map(g=>({group:g.label,judges:JUDGE_PANELS[g.label].map(j=>({id:j.id,name:j.name,subject:j.subject})),participants:g.members.map((p,index)=>({id:p.id,number:p.number||p.id,name:p.name,subject:p.subject||'',order:index+1}))}))};
+  return {schema:'teacher-semifinal-scoring-roster-v1',ruleVersion:RULE_VERSION,performanceOrderRule:draw.performanceOrderRule||'legacy-random',stage:'复赛',business:'一对一',generatedAt:new Date().toISOString(),groups:draw.groups.map(g=>({group:g.label,judges:JUDGE_PANELS[g.label].map(j=>({id:j.id,name:j.name,subject:j.subject})),participants:g.members.map((p,index)=>({id:p.id,number:p.number||p.id,name:p.name,subject:p.subject||'',tier:p.tier,order:index+1}))}))};
 }
 function exportReady(draw){
   validateDraw(draw?.prepared,draw,{allowUnordered:false});
@@ -170,6 +170,6 @@ export async function downloadXlsx(draw){
   const book=new ExcelJS.Workbook();book.creator='领世研习所';
   const sheet=book.addWorksheet('复赛分组与顺序');const rows=publicRows(draw);rows.forEach(r=>sheet.addRow(r));
   sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];
-  sheet.columns=rows[0].map((label,index)=>({width:index===4?18:index===1?14:16}));
+  sheet.columns=rows[0].map(label=>({width:label==='姓名'?18:label==='档位'?10:label==='复赛组别'?14:16}));
   const buffer=await book.xlsx.writeBuffer();download('一对一复赛分组与出场顺序.xlsx',new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
 }
